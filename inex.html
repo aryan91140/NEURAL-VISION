@@ -1,0 +1,752 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>NEURAL VISION | Viral Intelligence System</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/vanilla-tilt/1.7.0/vanilla-tilt.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.2/gsap.min.js"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Syncopate:wght@400;700&family=Space+Grotesk:wght@300;400;500;700&family=Orbitron:wght@400;700&display=swap');
+        
+        :root {
+            --accent-purple: #bc13fe;
+            --accent-cyan: #00f2ff;
+            --bg-dark: #020205;
+            --card-bg: rgba(15, 15, 25, 0.85);
+        }
+
+        body {
+            font-family: 'Space Grotesk', sans-serif;
+            background-color: var(--bg-dark);
+            color: #fff;
+            margin: 0;
+            overflow: hidden;
+            height: 100vh;
+        }
+
+        /* 3D Background */
+        #canvas-container {
+            position: fixed;
+            top: 0; left: 0; width: 100%; height: 100%;
+            z-index: 0;
+            pointer-events: none;
+        }
+
+        /* Bento Grid Layout */
+        .dashboard-grid {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            grid-template-rows: repeat(6, 1fr);
+            gap: 20px;
+            height: calc(100vh - 160px);
+            max-width: 1600px;
+            margin: 0 auto;
+            position: relative;
+            z-index: 10;
+        }
+
+        .bento-card {
+            background: var(--card-bg);
+            backdrop-filter: blur(20px);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            border-radius: 28px;
+            position: relative;
+            overflow: hidden;
+            transition: all 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            display: flex;
+            flex-direction: column;
+        }
+
+        .bento-card:hover {
+            border-color: var(--accent-cyan);
+            box-shadow: 0 0 40px rgba(0, 242, 255, 0.2);
+            transform: translateY(-4px);
+        }
+
+        /* Neon UI Elements */
+        .header-title {
+            font-family: 'Syncopate', sans-serif;
+            font-weight: 700;
+            background: linear-gradient(90deg, #fff, var(--accent-purple));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            letter-spacing: 14px;
+        }
+
+        .terminal-textarea {
+            background: rgba(0, 0, 0, 0.4);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            border-radius: 16px;
+            color: var(--accent-cyan);
+            font-family: monospace;
+            padding: 20px;
+            width: 100%;
+            height: 100%;
+            resize: none;
+            outline: none;
+            font-size: 15px;
+            transition: 0.3s;
+            line-height: 1.6;
+        }
+
+        .terminal-textarea:focus { 
+            border-color: var(--accent-cyan); 
+            box-shadow: 0 0 15px rgba(0,242,255,0.25); 
+        }
+
+        .action-btn {
+            background: linear-gradient(135deg, var(--accent-purple), var(--accent-cyan));
+            color: #000;
+            font-weight: 800;
+            text-transform: uppercase;
+            letter-spacing: 3px;
+            padding: 16px;
+            border-radius: 16px;
+            transition: 0.3s;
+            cursor: pointer;
+            box-shadow: 0 10px 25px rgba(188, 19, 254, 0.4);
+            font-size: 14px;
+        }
+
+        .action-btn:hover:not(:disabled) { 
+            transform: scale(1.02); 
+            filter: brightness(1.1); 
+            box-shadow: 0 0 35px var(--accent-cyan); 
+        }
+
+        .score-val {
+            font-family: 'Syncopate', sans-serif;
+            font-size: 6.5rem;
+            line-height: 1;
+            background: linear-gradient(180deg, #fff, var(--accent-cyan));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            font-weight: 700;
+        }
+
+        .custom-scroll::-webkit-scrollbar { width: 4px; }
+        .custom-scroll::-webkit-scrollbar-thumb { background: var(--accent-purple); border-radius: 10px; box-shadow: 0 0 5px var(--accent-purple); }
+
+        .hud-nav {
+            padding: 35px 80px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+            margin-bottom: 30px;
+            background: linear-gradient(to bottom, rgba(0,0,0,0.85), transparent);
+        }
+
+        #retentionGraph {
+            width: 100%;
+            height: 100%;
+            filter: drop-shadow(0 0 10px var(--accent-cyan));
+        }
+
+        .card-label {
+            font-size: 11px;
+            letter-spacing: 4px;
+            font-weight: 700;
+            text-transform: uppercase;
+            color: #94a3b8;
+            margin-bottom: 15px;
+        }
+
+        /* Container for scrollable lists */
+        .list-container {
+            overflow-y: auto;
+            flex: 1;
+            padding-right: 5px;
+        }
+
+        /* --- Chatbot Elements --- */
+        #chatbot-toggle {
+            position: fixed;
+            bottom: 30px;
+            right: 30px;
+            width: 65px;
+            height: 65px;
+            background: linear-gradient(135deg, var(--accent-purple), var(--accent-cyan));
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            z-index: 1000;
+            cursor: pointer;
+            box-shadow: 0 0 20px rgba(188, 19, 254, 0.5);
+            transition: 0.3s;
+        }
+        #chatbot-toggle:hover { transform: scale(1.1); }
+
+        #chatbot-window {
+            position: fixed;
+            bottom: 110px;
+            right: 30px;
+            width: 350px;
+            height: 480px;
+            background: var(--card-bg);
+            backdrop-filter: blur(20px);
+            border: 1px solid var(--accent-purple);
+            border-radius: 20px;
+            z-index: 1000;
+            display: none;
+            flex-direction: column;
+            overflow: hidden;
+            box-shadow: 0 0 50px rgba(0, 0, 0, 0.8);
+        }
+
+        .chat-header {
+            padding: 20px;
+            background: rgba(188, 19, 254, 0.1);
+            border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        #chat-content {
+            flex: 1;
+            padding: 20px;
+            overflow-y: auto;
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+            font-size: 13px;
+        }
+
+        .chat-msg {
+            padding: 10px 15px;
+            border-radius: 12px;
+            max-width: 80%;
+            line-height: 1.4;
+        }
+        .ai-msg { background: rgba(188, 19, 254, 0.1); align-self: flex-start; color: #d1d5db; border: 1px solid rgba(188, 19, 254, 0.2); }
+        .user-msg { background: rgba(0, 242, 255, 0.1); align-self: flex-end; color: var(--accent-cyan); border: 1px solid rgba(0, 242, 255, 0.2); }
+
+        .chat-input-area {
+            padding: 20px;
+            border-top: 1px solid rgba(255, 255, 255, 0.1);
+            display: flex;
+            gap: 10px;
+        }
+        #chat-input {
+            background: rgba(0,0,0,0.3);
+            border: 1px solid rgba(255,255,255,0.1);
+            border-radius: 8px;
+            padding: 8px 12px;
+            flex: 1;
+            color: #fff;
+            outline: none;
+            font-size: 13px;
+        }
+    </style>
+</head>
+<body>
+
+    <div id="canvas-container"></div>
+    
+    <!-- Analysis Scanner -->
+    <div id="scanner" class="hidden fixed inset-0 z-[100] pointer-events-none border-t-[3px] border-cyan-400 shadow-[0_0_30px_cyan] animate-[scan_2.5s_infinite_linear]"></div>
+    <style>@keyframes scan { 0% { top: 0; } 100% { top: 100%; } }</style>
+
+    <nav class="hud-nav">
+        <h1 class="header-title text-2xl uppercase">NEURAL VISION</h1>
+        <div class="flex gap-12 text-[11px] tracking-[5px] font-bold text-slate-500 uppercase">
+            <div class="flex items-center gap-2">
+                <span class="w-2 h-2 rounded-full bg-cyan-400 animate-pulse shadow-[0_0_10px_cyan]"></span>
+                <span id="status">NEURAL_SYNC: READY</span>
+            </div>
+            <span>PING: <span id="ping">14</span>MS</span>
+        </div>
+    </nav>
+
+    <main class="dashboard-grid px-12">
+        
+        <!-- Input Block -->
+        <div class="bento-card col-span-1 row-span-4 p-10 flex flex-col" data-tilt>
+            <div class="flex items-center gap-3 mb-4">
+                <i class="fas fa-satellite-dish text-purple-500 text-lg"></i>
+                <span class="card-label !mb-0">Signal Input</span>
+            </div>
+            <div class="flex-1 flex flex-col gap-6">
+                <textarea id="videoIdea" class="terminal-textarea" placeholder="> Input your viral video idea or script snippet..."></textarea>
+                <button id="analyzeBtn" class="action-btn">Initialize Sync</button>
+            </div>
+            <div class="mt-6 border-t border-white/10 pt-6">
+                <div id="logs" class="text-[11px] font-mono text-slate-500 h-14 overflow-y-auto custom-scroll leading-relaxed">
+                    > System standby...<br>> Neural link active...
+                </div>
+            </div>
+        </div>
+
+        <!-- Center Visualization -->
+        <div class="bento-card col-span-2 row-span-4 flex flex-col items-center justify-center p-10 relative">
+            <div id="score-content" class="hidden text-center z-10">
+                <span class="card-label tracking-[15px] block mb-6">Viral Probability</span>
+                <div class="score-val" id="finalScore">00</div>
+                <p id="verdict" class="text-sm mt-8 text-cyan-400 font-bold tracking-[8px] uppercase"></p>
+            </div>
+            
+            <div id="standby-content" class="text-center opacity-40">
+                <i class="fas fa-atom text-6xl mb-8 animate-spin duration-[12s] text-cyan-400"></i>
+                <p class="card-label tracking-[12px]">Awaiting Signal</p>
+            </div>
+        </div>
+
+        <!-- Niche Leaders -->
+        <div class="bento-card col-span-1 row-span-2 p-8">
+            <span class="card-label block">Niche Competitors</span>
+            <div id="creatorList" class="list-container custom-scroll space-y-3 opacity-30 transition-opacity duration-500">
+                <div class="h-10 bg-white/5 rounded-xl flex items-center px-5 text-sm">---</div>
+                <div class="h-10 bg-white/5 rounded-xl flex items-center px-5 text-sm">---</div>
+            </div>
+        </div>
+
+        <!-- Titles -->
+        <div class="bento-card col-span-1 row-span-2 p-8">
+            <span class="card-label block">Optimized Titles</span>
+            <div id="titleList" class="list-container custom-scroll space-y-3 opacity-20 transition-opacity duration-500">
+                <div class="h-5 bg-white/5 rounded-lg w-full"></div>
+                <div class="h-5 bg-white/5 rounded-lg w-4/5"></div>
+            </div>
+        </div>
+
+        <!-- AI Forecast Graph -->
+        <div class="bento-card col-span-1 row-span-4 p-8 flex flex-col">
+            <div class="flex justify-between items-center mb-6">
+                <span class="card-label !mb-0">Retention Forecast</span>
+                <span class="text-[10px] text-cyan-400 font-mono font-bold tracking-widest">PROJECTION_α</span>
+            </div>
+            <div class="flex-1 bg-black/40 rounded-3xl relative overflow-hidden border border-white/5">
+                <canvas id="retentionGraph"></canvas>
+            </div>
+            <div class="mt-6 grid grid-cols-2 gap-3">
+                <div class="bg-white/5 p-4 rounded-2xl text-center border border-white/5">
+                    <span class="text-[9px] block text-slate-500 mb-2 font-bold tracking-widest uppercase">Peak</span>
+                    <span class="text-lg font-bold text-cyan-400" id="peakVal">--</span>
+                </div>
+                <div class="bg-white/5 p-4 rounded-2xl text-center border border-white/5">
+                    <span class="text-[9px] block text-slate-500 mb-2 font-bold tracking-widest uppercase">Risk</span>
+                    <span class="text-lg font-bold text-purple-500" id="dropVal">--</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- Master Hook -->
+        <div class="bento-card col-span-2 row-span-2 p-10 flex flex-col justify-center border-l-8 border-purple-600">
+            <span class="card-label block">5-Second Retention Hook</span>
+            <div class="h-[1px] w-full bg-white/5 mb-4"></div>
+            <p id="hookText" class="text-xl italic text-slate-300 font-medium leading-relaxed opacity-30 transition-opacity duration-500">Input idea sequence to generate neural hook...</p>
+        </div>
+
+        <!-- Protocol Tips -->
+        <div class="bento-card col-span-1 row-span-2 p-8">
+            <span class="card-label block">Strategy Protocol</span>
+            <div id="tipsList" class="list-container custom-scroll text-sm text-slate-400 space-y-3 leading-relaxed opacity-50 transition-opacity duration-500">
+                <span>> Waiting for data sync...</span>
+            </div>
+        </div>
+
+    </main>
+
+    <!-- Chatbot UI -->
+    <div id="chatbot-toggle">
+        <i class="fas fa-brain text-white text-2xl"></i>
+    </div>
+
+    <div id="chatbot-window">
+        <div class="chat-header">
+            <span class="card-label !text-white !tracking-[3px] !mb-0">Neural Assistant</span>
+            <button onclick="toggleChat()" class="text-white/50 hover:text-white"><i class="fas fa-times"></i></button>
+        </div>
+        <div id="chat-content" class="custom-scroll">
+            <div class="chat-msg ai-msg">Hello Commander. Swagat hai Neural Vision mein. Viral trajectory ke baare mein kuch puchna hai?</div>
+        </div>
+        <div class="chat-input-area">
+            <input type="text" id="chat-input" placeholder="Type message...">
+            <button onclick="sendChatMessage()" class="text-cyan-400"><i class="fas fa-paper-plane"></i></button>
+        </div>
+    </div>
+
+    <script>
+        const apiKey = "AIzaSyBIVnK9bnvbq6JLJy-MYq23stlVxalxus0"; 
+        let scene, camera, renderer, crystal, particles;
+
+        // --- 3D Neural Engine ---
+        const init3D = () => {
+            scene = new THREE.Scene();
+            camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 1000);
+            renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            renderer.setPixelRatio(window.devicePixelRatio);
+            document.getElementById('canvas-container').appendChild(renderer.domElement);
+
+            const geometry = new THREE.OctahedronGeometry(2.5, 2);
+            const material = new THREE.MeshPhongMaterial({ 
+                color: 0xbc13fe, wireframe: true, transparent: true, opacity: 0.12, shininess: 100
+            });
+            crystal = new THREE.Mesh(geometry, material);
+            scene.add(crystal);
+
+            const pCount = 4000;
+            const pGeo = new THREE.BufferGeometry();
+            const pos = new Float32Array(pCount * 3);
+            for(let i=0; i<pCount*3; i++) pos[i] = (Math.random() - 0.5) * 25;
+            pGeo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+            particles = new THREE.Points(pGeo, new THREE.PointsMaterial({ size: 0.009, color: 0x00f2ff, opacity: 0.45, transparent: true }));
+            scene.add(particles);
+
+            const light = new THREE.PointLight(0x00f2ff, 2);
+            light.position.set(5, 5, 5);
+            scene.add(light);
+            camera.position.z = 8.5;
+
+            function animate() {
+                requestAnimationFrame(animate);
+                crystal.rotation.y += 0.003;
+                crystal.rotation.x += 0.001;
+                particles.rotation.y -= 0.00025;
+                crystal.scale.setScalar(1 + Math.sin(Date.now()*0.001)*0.05);
+                renderer.render(scene, camera);
+            }
+            animate();
+        };
+
+        const addLog = (msg) => {
+            const lb = document.getElementById('logs');
+            const entry = document.createElement('div');
+            entry.innerHTML = `> ${msg}`;
+            lb.appendChild(entry);
+            lb.scrollTop = lb.scrollHeight;
+        };
+
+        // --- Chatbot Logic ---
+        const toggleChat = () => {
+            const win = document.getElementById('chatbot-window');
+            win.style.display = win.style.display === 'flex' ? 'none' : 'flex';
+        };
+        document.getElementById('chatbot-toggle').onclick = toggleChat;
+
+        const sendChatMessage = () => {
+            const input = document.getElementById('chat-input');
+            const content = document.getElementById('chat-content');
+            if(!input.value) return;
+
+            content.innerHTML += `<div class="chat-msg user-msg">${input.value}</div>`;
+            const userTxt = input.value.toLowerCase();
+            input.value = '';
+            content.scrollTop = content.scrollHeight;
+
+            setTimeout(() => {
+                let aiRes = "Interesting idea. Based on neural sync, focus on the first 3 seconds to ensure maximum retention.";
+                if(userTxt.includes("hook")) aiRes = "Viral hook ke liye try karein: 'Kya aapko pata hai ki...' isse curiosity build hoti hai.";
+                if(userTxt.includes("retention")) aiRes = "Retention badhane ke liye har 20 seconds mein visual change ya text overlay use karein.";
+                
+                content.innerHTML += `<div class="chat-msg ai-msg">${aiRes}</div>`;
+                content.scrollTop = content.scrollHeight;
+            }, 800);
+        };
+        document.getElementById('chat-input').onkeydown = (e) => e.key === 'Enter' && sendChatMessage();
+
+        // --- Mock Data Generator (Simulation Mode) ---
+        const getMockData = (idea) => {
+            const lowIdea = idea.toLowerCase();
+            let category = "general";
+            
+            if (lowIdea.includes("coding") || lowIdea.includes("programming") || lowIdea.includes("developer")) category = "coding";
+            else if (lowIdea.includes("educational") || lowIdea.includes("learn") || lowIdea.includes("study") || lowIdea.includes("exam")) category = "educational";
+            else if (lowIdea.includes("cinematic") || lowIdea.includes("shoot") || lowIdea.includes("camera") || lowIdea.includes("filming")) category = "cinematic";
+
+            const dataPool = {
+                coding: {
+                    score: 94,
+                    verdict: "TECH_ALPHA: Highly Optimized Roadmap",
+                    hook: "Coding sikhna start karna chahte ho? Ye 30 days ka path dekho jo koi nahi batayega!",
+                    titles: [
+                        "30 Days Coding Roadmap for Beginners", 
+                        "I learned to Code in 1 Month (Here's How)", 
+                        "Zero to Full Stack in 2024",
+                        "The truth about AI replacing programmers",
+                        "Stop learning syntax, start building projects",
+                        "Top 10 VS Code Extensions for Speed",
+                        "How I built a SaaS in 48 hours",
+                        "Why Python is still King in 2025"
+                    ],
+                    tips: [
+                        "Github profile par daily commit karein for social proof.",
+                        "Project-based learning focus rakhein, sirf syntax nahi.",
+                        "Dark mode editor and Lofi music use karein for developer aesthetic.",
+                        "Code snippets ko comment section mein pinned rakhein.",
+                        "Open Source contributions ko highlight karein.",
+                        "Explain logic using whiteboard animations.",
+                        "Use the 80/20 rule: 20% theory, 80% practical.",
+                        "Show the errors you faced, it builds trust."
+                    ],
+                    topCreators: ["Hitesh Choudhary", "CodeWithHarry", "Shradha Khapra", "Fireship Style", "Harkirat Singh", "Web Dev Simplified"],
+                    retentionCurve: [98, 92, 85, 80, 78, 75, 72, 70, 68, 65]
+                },
+                educational: {
+                    score: 88,
+                    verdict: "INTEL_SYNC: Educational Value is High",
+                    hook: "Kya aapko pata hai ki hamara dimag kaise nayi chijein yaad rakhta hai? Chaliye dekhte hain.",
+                    titles: [
+                        "The Science of Rapid Learning", 
+                        "How to Ace Exams without Stress", 
+                        "Mind-blowing Facts about Space",
+                        "Why the school system is failing you",
+                        "The Pomodoro Technique: Fact vs Fiction",
+                        "How to read a book in 2 hours",
+                        "Top 5 AI tools for students",
+                        "Memory Palace: Remember anything forever"
+                    ],
+                    tips: [
+                        "Visual infographics use karein audience ko engage rakhne ke liye.",
+                        "Har 30 seconds mein ek naya surprising fact batayein.",
+                        "Call to action: 'Save for later' bolna na bhulein.",
+                        "Use high-contrast text for key points.",
+                        "Leverage Community Tabs for daily polls.",
+                        "Create a 'Part 1' loop to encourage profile visits.",
+                        "Use the Feynman technique to explain hard topics.",
+                        "Add a 'Challenge of the Day' at the end."
+                    ],
+                    topCreators: ["Khan Academy", "Physics Wallah", "Veritasium", "Abhi and Niyu Style", "Dhruv Rathee Style", "BeerBiceps"],
+                    retentionCurve: [95, 88, 82, 85, 80, 78, 76, 74, 72, 70]
+                },
+                cinematic: {
+                    score: 96,
+                    verdict: "VISUAL_STORM: Cinematography is Master-class",
+                    hook: "Aise cinematic shots aap apne smartphone se bhi le sakte hain, bas ye 3 secrets follow karein!",
+                    titles: [
+                        "Secret to Pro Cinematic Lighting", 
+                        "5 Smartphone B-Roll Hacks", 
+                        "Color Grading Masterclass in 60s",
+                        "Lighting hacks for $0 budget",
+                        "My secret color grading LUTs revealed",
+                        "Camera movements that tell a story",
+                        "Is 4K actually better for YouTube?",
+                        "Sound design: The missing 50% of your video"
+                    ],
+                    tips: [
+                        "60fps par shoot karein smooth slow-motion ke liye.",
+                        "Sound design (SFX) par video editing se jyada dhyaan dein.",
+                        "Golden hour light ka maximum use karein.",
+                        "Use leading lines for better composition.",
+                        "Manual focus use karein artistic depth ke liye.",
+                        "Pattern interrupts har 5 second mein add karein.",
+                        "Color grade for a mood, not just for looks.",
+                        "Use masking transitions to keep energy high."
+                    ],
+                    topCreators: ["Peter McKinnon Style", "Ankit Bhatia", "Sam Kolder", "Brandon Li Style", "Casey Neistat Style", "Aman Deshmukh"],
+                    retentionCurve: [100, 95, 92, 88, 85, 82, 80, 78, 75, 72]
+                },
+                general: {
+                    score: Math.floor(Math.random() * 20) + 70,
+                    verdict: "VIRAL_POTENTIAL: Generic but Solid Strategy",
+                    hook: `Duniya ka sabse crazy ${idea.split(' ')[0] || 'concept'} jo aapne kabhi nahi dekha hoga!`,
+                    titles: [
+                        `${idea.substring(0,20)}... IS CHANGING EVERYTHING!`, 
+                        "Why no one talks about this?", 
+                        "Hidden secret revealed",
+                        "Don't ignore this viral trend",
+                        "I tried this for 30 days and...",
+                        "Everything you know about X is WRONG",
+                        "The dark side of this niche",
+                        "10 hacks to grow faster"
+                    ],
+                    tips: [
+                        "First 3 seconds mein pattern interrupt use karein.",
+                        "Comment section mein ek controversial sawal puchhein.",
+                        "Trending music ka volume 15% par rakhein.",
+                        "Thumbnail mein A/B testing karein with high contrast.",
+                        "Short and punchy sentences use karein script mein.",
+                        "Pin your own comment with a CTA.",
+                        "Use green screen effects for reacting.",
+                        "Post at the peak activity time of your region."
+                    ],
+                    topCreators: ["MrBeast Style", "Flying Beast", "Technical Guruji", "CarryMinati", "BB Ki Vines Style", "SlayyPoint"],
+                    retentionCurve: Array.from({length: 10}, (_, i) => Math.max(30, 95 - (i * 7) + (Math.random() * 5)))
+                }
+            };
+
+            return dataPool[category];
+        };
+
+        // --- AI Retention Graph Renderer ---
+        const drawGraph = (dataArray) => {
+            const canvas = document.getElementById('retentionGraph');
+            const ctx = canvas.getContext('2d');
+            
+            const container = canvas.parentElement;
+            const w = canvas.width = container.clientWidth;
+            const h = canvas.height = container.clientHeight;
+            
+            if (w === 0 || h === 0) return;
+
+            ctx.clearRect(0, 0, w, h);
+            
+            ctx.strokeStyle = 'rgba(255,255,255,0.05)';
+            ctx.lineWidth = 1;
+            for(let i=0; i<5; i++) {
+                const yPos = i * (h/4);
+                ctx.beginPath(); 
+                ctx.moveTo(0, yPos); 
+                ctx.lineTo(w, yPos); 
+                ctx.stroke();
+            }
+
+            ctx.beginPath();
+            ctx.strokeStyle = '#00f2ff';
+            ctx.lineWidth = 4;
+            ctx.lineJoin = 'round';
+            ctx.lineCap = 'round';
+
+            const step = w / (dataArray.length - 1);
+            dataArray.forEach((val, i) => {
+                const x = i * step;
+                const y = h - ((val / 100) * (h * 0.8)) - (h * 0.1);
+                if(i === 0) ctx.moveTo(x, y);
+                else ctx.lineTo(x, y);
+            });
+            ctx.stroke();
+
+            const grad = ctx.createLinearGradient(0, 0, 0, h);
+            grad.addColorStop(0, 'rgba(0, 242, 255, 0.2)');
+            grad.addColorStop(1, 'transparent');
+            ctx.fillStyle = grad;
+            ctx.lineTo(w, h);
+            ctx.lineTo(0, h);
+            ctx.fill();
+        };
+
+        // --- API & Analysis Logic ---
+        document.getElementById('analyzeBtn').onclick = async () => {
+            const idea = document.getElementById('videoIdea').value;
+            if(!idea) return addLog("ERR: Idea Stream Offline");
+
+            document.getElementById('analyzeBtn').disabled = true;
+            document.getElementById('status').innerText = "NEURAL: ANALYZING";
+            document.getElementById('scanner').classList.remove('hidden');
+            addLog("Executing neural sync... Mapping viral trajectory...");
+
+            gsap.to(crystal.material, { opacity: 0.8, color: "#00f2ff", duration: 1 });
+
+            const callAPI = async (retryCount = 0) => {
+                if (!apiKey) {
+                    await new Promise(r => setTimeout(r, 2000));
+                    addLog("SIMULATION_MODE: Contextual Mapping Complete.");
+                    return getMockData(idea);
+                }
+
+                const systemPrompt = `Analyze video virality. Return strictly JSON. Score 0-100, verdict (hinglish), hook, 3 titles, 2 tips, topCreators list, retentionCurve (10 numbers).`;
+
+                try {
+                    const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-pro:generateContent?key=${apiKey}`,{
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({
+                            contents: [{ parts: [{ text: idea }] }]
+                        })
+                    });
+
+const data = await response.json();
+
+let text = data?.candidates?.[0]?.content?.parts?.[0]?.text || "";
+
+try {
+  return JSON.parse(text);
+} catch {
+  return getMockData(idea);
+}
+
+                } catch (err) {
+                    if (retryCount < 2) return callAPI(retryCount + 1);
+                    addLog("API_FAIL: Switching to Simulation Mode...");
+                    return getMockData(idea);
+                }
+            };
+
+            try {
+                const result = await callAPI();
+                renderResults(result);
+            } catch (err) {
+                addLog("CRITICAL: Neural Sync Failed.");
+            } finally {
+                document.getElementById('analyzeBtn').disabled = false;
+                document.getElementById('status').innerText = "NEURAL: STABLE";
+                document.getElementById('scanner').classList.add('hidden');
+                gsap.to(crystal.material, { opacity: 0.12, color: "#bc13fe", duration: 1 });
+            }
+        };
+
+        function renderResults(data) {
+            document.getElementById('standby-content').classList.add('hidden');
+            document.getElementById('score-content').classList.remove('hidden');
+            
+            gsap.to({ v: 0 }, {
+                v: data.score,
+                duration: 2,
+                ease: "power2.out",
+                onUpdate: function() {
+                    document.getElementById('finalScore').innerText = Math.floor(this.targets()[0].v);
+                }
+            });
+
+            document.getElementById('verdict').innerText = data.verdict;
+            
+            const hook = document.getElementById('hookText');
+            hook.innerText = `"${data.hook}"`;
+            hook.style.opacity = "1";
+
+            const creatorList = document.getElementById('creatorList');
+            creatorList.innerHTML = (data.topCreators || []).map(c => `
+                <div class="h-10 bg-white/5 rounded-xl flex items-center px-5 text-sm border border-white/5 font-medium">${c}</div>
+            `).join('');
+            creatorList.style.opacity = "1";
+
+            const titleList = document.getElementById('titleList');
+            titleList.innerHTML = (data.titles || []).map(t => `
+                <div class="p-3 bg-white/5 border border-white/5 rounded-xl text-sm hover:border-cyan-400 cursor-pointer transition-all font-medium">${t}</div>
+            `).join('');
+            titleList.style.opacity = "1";
+
+            const tipsList = document.getElementById('tipsList');
+            tipsList.innerHTML = (data.tips || []).map(tip => `
+                <div class="border-l-4 border-cyan-400 pl-4 py-1">> ${tip}</div>
+            `).join('');
+            tipsList.style.opacity = "1";
+
+            const curve = data.retentionCurve || [90, 85, 70, 65, 60, 55, 50, 45, 40, 35];
+            drawGraph(curve);
+            
+            document.getElementById('peakVal').innerText = Math.max(...curve).toFixed(0) + "%";
+            document.getElementById('dropVal').innerText = (100 - Math.min(...curve)).toFixed(0) + "%";
+
+            addLog("Uplink successful. Neural trajectory mapped.");
+        }
+
+        window.onload = () => {
+            init3D();
+            VanillaTilt.init(document.querySelectorAll(".bento-card"), { max: 3, speed: 400 });
+            
+            setInterval(() => {
+                document.getElementById('ping').innerText = Math.floor(Math.random() * 5 + 12);
+            }, 3000);
+            
+            window.addEventListener('resize', () => {
+                camera.aspect = window.innerWidth / window.innerHeight;
+                camera.updateProjectionMatrix();
+                renderer.setSize(window.innerWidth, window.innerHeight);
+                
+                const scoreVisible = !document.getElementById('score-content').classList.contains('hidden');
+                if (scoreVisible) {
+                    addLog("Canvas dimensions updated.");
+                }
+            });
+        };
+    </script>
+</body>
+</html>
